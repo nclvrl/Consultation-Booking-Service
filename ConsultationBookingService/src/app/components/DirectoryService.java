@@ -40,6 +40,7 @@ public class DirectoryService {
 	@Autowired private SectionRepository sectionRepo;
 	@Autowired private SlotRepository slotRepo;
 	@Autowired private AppointmentRepository appointmentRepo;
+	@Autowired private NotificationService notifications;
 
 
 	// STUDENTS ------------------------------------------------------------
@@ -203,6 +204,7 @@ public class DirectoryService {
 
 			slot.setStatus(SlotStatus.OPEN);
 			slotRepo.save(slot);
+			notifications.notifySlotReopened(slot, appointmentRepo.findBySlotIdAndStatus(slot.getId(), AppointmentStatus.BOOKED));
 		}
 	}
 }

@@ -35,7 +35,8 @@ public class ConsultationService {
 	@Autowired private CourseRepository courseRepo;
 	@Autowired private AppointmentRepository appointmentRepo;
 	@Autowired private DirectoryService ds;
-	
+	@Autowired private NotificationService notifications;
+
 	public ConsultationSlot createSlot(SlotRequest s) {
 //		if(!slotRepo.existsBySectionId(s.getSectionId())) {
 //			throw new NotFoundException("Section " + s.getSectionId() + "not found");
@@ -94,12 +95,17 @@ public class ConsultationService {
 		bookedCount = ds.getBookedCount(a.getSlotId());
 		
 		if(slot.getStatus() == SlotStatus.CONFIRMED) {
-//			send sms via notificationservice twilio to student
+			// slot pushing through, student is notified
+			notifications.sendSms(student.getPhoneNumber(),
+					"Booked: the " + notifications.describe(slot) + " is confirmed and pushing through.");
 		}
-		if(bookedCount == slot.getMinStudents() && slot.getStatus() == SlotStatus.OPEN) {
-//			send sms via notificationservice twilio to all profs and students
+		else if(bookedCount == slot.getMinStudents() && slot.getStatus() == SlotStatus.OPEN) {
 			slot.setStatus(SlotStatus.CONFIRMED);
-			
+			slotRepo.save(slot);
+			notifications.notifyStudentsAndProfessor(slot,
+					appointmentRepo.findBySlotIdAndStatus(slot.getId(), AppointmentStatus.BOOKED),
+					"Confirmed: the " + notifications.describe(slot) + " reached " + bookedCount
+					+ " students and is pushing through.");
 		}
 
 		return res;
@@ -116,12 +122,13 @@ public class ConsultationService {
 		for(Appointment appointment : bookedAppointments) {
 			appointment.setStatus(AppointmentStatus.CANCELLED);
 			appointmentRepo.save(appointment);
-//			sms to student
 		}
-		Professor professor = slot.getSection().getProfessor();
-//		  sms to professor
-				
 		slot.setStatus(SlotStatus.CANCELLED);
+		slotRepo.save(slot);
+
+		// SMS the concerning student and professor
+		notifications.notifyStudentsAndProfessor(slot, bookedAppointments,
+				"Cancelled: the " + notifications.describe(slot) + " was removed by the professor.");
 	}
 	
 	public ConsultationSlot getSlot(Long slotId) {
@@ -161,8 +168,9 @@ public class ConsultationService {
 				&& slot.getStartTime().isAfter(LocalDateTime.now().plusHours(24))) {
 
 			slot.setStatus(SlotStatus.OPEN);
-//			send sms of cancellation
 			slotRepo.save(slot);
+			notifications.notifySlotReopened(slot,
+					appointmentRepo.findBySlotIdAndStatus(slot.getId(), AppointmentStatus.BOOKED));
 		}
 	}
 	
