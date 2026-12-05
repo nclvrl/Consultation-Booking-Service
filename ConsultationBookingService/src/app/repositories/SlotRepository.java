@@ -37,8 +37,12 @@ public interface SlotRepository extends JpaRepository<ConsultationSlot, Long> {
 	List<ConsultationSlot> findByReminderSentFalseAndStatusAndStartTimeBetween(SlotStatus status,
 			LocalDateTime from, LocalDateTime to);
 
+	boolean existsBySectionId(Long sectionId);
+	
 	boolean existsBySectionIdAndStatus(Long sectionId, SlotStatus status);
 
 	boolean existsBySectionIdAndStatusNot(Long sectionId, SlotStatus status);
+
+	List<ConsultationSlot> findBySectionProfessorFacultyIdAndStatusNot(String facultyId, SlotStatus cancelled);
 
 }
